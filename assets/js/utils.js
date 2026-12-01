@@ -109,6 +109,14 @@
     }
   }
 
+  function normalizeUserUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return safeHttpUrl(withScheme);
+  }
+
   function generateId(prefix = 'item') {
     const rand = Math.random().toString(36).slice(2, 8);
     return `${prefix}_${Date.now().toString(36)}_${rand}`;
@@ -135,6 +143,12 @@
 
   function getNowISTDateKey() {
     const p = getISTParts();
+    return `${p.year}-${p.month}-${p.day}`;
+  }
+
+  function getTomorrowISTDateKey() {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const p = getISTParts(tomorrow);
     return `${p.year}-${p.month}-${p.day}`;
   }
 
@@ -372,8 +386,10 @@
     SOCIAL_LINKS,
     escapeHtml,
     safeHttpUrl,
+    normalizeUserUrl,
     generateId,
     getNowISTDateKey,
+    getTomorrowISTDateKey,
     parseISTDateTime,
     isEventUpcoming,
     isEventToday,

@@ -142,6 +142,14 @@
     );
     const onlineEvents = upcoming.filter((e) => e.mode === 'Online' || e.mode === 'Hybrid' || e.category === 'Webinars');
 
+    renderEventCollection('section-all-upcoming', upcoming, {
+      iconName: 'calendar',
+      title: 'No upcoming events scheduled yet',
+      description: 'New hackathons, meetups, and technical sessions in Pune & PCMC will appear here as soon as published.',
+      primaryCta: { label: 'Check Past Events', href: '/events.html?timeframe=past' },
+      secondaryCta: { label: 'Join WhatsApp Alerts', href: 'https://whatsapp.com/channel/0029Vb8958wK5cD6hKdGZV1C' }
+    });
+
     renderEventCollection('section-featured', featured, {
       iconName: 'sparkles',
       title: 'No featured events right now',

@@ -33,12 +33,15 @@
 
   <main class="main-content" style="padding: 20px 0 48px;">
     <div class="container">
-      <!-- Local Unsynced Banner -->
+      <!-- Sync Status Banner -->
       <div id="local-sync-banner" class="hidden" style="background:var(--brand-sky); border:1px solid #bfdbfe; border-radius:var(--radius-md); padding:12px 16px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-        <div style="font-size:0.86rem; color:var(--brand-navy);">
-          <strong>Live in this browser:</strong> Download <code>events.json</code> and commit it to <code>/data/events.json</code> when ready to publish globally on Netlify.
+        <div id="sync-banner-text" style="font-size:0.86rem; color:var(--brand-navy);">
+          <strong>Saved in this browser.</strong> Connect GitHub Sync (1-time) or download <code>events.json</code> to publish globally for all visitors.
         </div>
-        <button type="button" id="quick-export-json-btn" class="btn btn-primary btn-sm">Download events.json</button>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" id="open-sync-tab-btn" class="btn btn-soft btn-sm">Global Sync Setup</button>
+          <button type="button" id="quick-export-json-btn" class="btn btn-primary btn-sm">Download events.json</button>
+        </div>
       </div>
 
       <!-- Overview Stats -->
@@ -81,7 +84,7 @@
         <button type="button" class="chip" data-admin-tab="meetups">Manage Meetups</button>
         <button type="button" class="chip" data-admin-tab="opportunities">Jobs &amp; Opportunities</button>
         <button type="button" class="chip" data-admin-tab="updates">Community Updates</button>
-        <button type="button" class="chip" data-admin-tab="sync">Export / Publish JSON</button>
+        <button type="button" class="chip" data-admin-tab="sync">Global Publish &amp; Sync</button>
       </div>
 
       <!-- Section Action Bar -->
@@ -161,6 +164,10 @@
               <input id="ev-end-time" type="time" class="form-input" required />
             </div>
 
+            <div id="ev-past-warning" class="hidden" style="grid-column:1 / -1; background:var(--warning-bg); border:1px solid var(--warning-border); color:var(--warning-text); padding:9px 12px; border-radius:var(--radius-sm); font-size:0.82rem; font-weight:600;">
+              Heads up: This date &amp; end time is already in the past (IST), so it will appear under <strong>Past Events</strong> instead of Upcoming Events.
+            </div>
+
             <div class="form-field">
               <label for="ev-mode" class="form-label">Format <span class="req">*</span></label>
               <select id="ev-mode" class="form-select" required>
@@ -195,12 +202,12 @@
 
             <div class="form-field" style="grid-column:1 / -1;">
               <label for="ev-reg-url" class="form-label">Registration URL <span class="req">*</span></label>
-              <input id="ev-reg-url" type="url" class="form-input" placeholder="https://lu.ma/..." required />
+              <input id="ev-reg-url" type="text" inputmode="url" class="form-input" placeholder="https://lu.ma/..." required />
             </div>
 
             <div class="form-field" style="grid-column:1 / -1;">
               <label for="ev-poster" class="form-label">Event Poster Image URL</label>
-              <input id="ev-poster" type="url" class="form-input" placeholder="https://..." />
+              <input id="ev-poster" type="text" inputmode="url" class="form-input" placeholder="https://..." />
               <img id="ev-poster-preview" class="hidden" alt="Poster preview" style="margin-top:8px; max-height:140px; border-radius:10px; object-fit:cover; border:1px solid var(--border-light);" />
             </div>
 
@@ -304,7 +311,7 @@
 
             <div class="form-field" style="grid-column:1 / -1;">
               <label for="opp-url" class="form-label">Application URL <span class="req">*</span></label>
-              <input id="opp-url" type="url" class="form-input" placeholder="https://..." required />
+              <input id="opp-url" type="text" inputmode="url" class="form-input" placeholder="https://..." required />
             </div>
 
             <div class="form-field">
@@ -358,7 +365,7 @@
             </div>
             <div class="form-field">
               <label for="upd-url" class="form-label">Optional Link URL</label>
-              <input id="upd-url" type="url" class="form-input" placeholder="https://..." />
+              <input id="upd-url" type="text" inputmode="url" class="form-input" placeholder="https://..." />
             </div>
             <div class="form-field">
               <label for="upd-status" class="form-label">Status</label>
