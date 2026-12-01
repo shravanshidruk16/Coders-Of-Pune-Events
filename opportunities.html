@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Jobs, Internships &amp; Opportunities | Coders of Pune</title>
+  <meta name="description" content="Discover internships, fresher software roles, AI/ML opportunities, remote jobs, and technical programs for Pune and PCMC developers." />
+  <meta property="og:title" content="Jobs, Internships & Opportunities | Coders of Pune" />
+  <meta property="og:image" content="https://coders-of-pune.netlify.app/assets/images/logo.png" />
+  <meta name="theme-color" content="#0070f3" />
+  <link rel="icon" type="image/png" href="/assets/images/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <main class="main-content">
+    <section class="page-banner">
+      <div class="container">
+        <h1>Jobs &amp; Opportunities</h1>
+        <p>Internships, fresher engineering roles, AI/ML openings, remote roles, and developer programs.</p>
+      </div>
+    </section>
+
+    <div class="filter-toolbar">
+      <div class="container">
+        <div class="filter-row-top">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="opp-search-input" type="search" placeholder="Search role, company, eligibility..." aria-label="Search opportunities" />
+          </div>
+
+          <select id="opp-mode-filter" class="select-control" aria-label="Filter by work mode">
+            <option value="all">All Modes</option>
+            <option value="Remote">Remote</option>
+            <option value="Hybrid">Hybrid</option>
+            <option value="Onsite">Onsite</option>
+          </select>
+
+          <select id="opp-location-filter" class="select-control" aria-label="Filter by location">
+            <option value="all">All Locations</option>
+            <option value="Pune">Pune</option>
+            <option value="PCMC">PCMC</option>
+            <option value="Remote">Remote</option>
+          </select>
+        </div>
+
+        <div id="opp-category-chips" class="chip-rail"></div>
+      </div>
+    </div>
+
+    <section class="page-section" style="border-top:none;">
+      <div class="container">
+        <div class="results-bar">
+          <span id="opp-results-count" class="results-count">Loading opportunities...</span>
+        </div>
+        <div id="opp-results-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation"></nav>
+
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/layout.js"></script>
+  <script src="/assets/js/opportunities.js"></script>
+</body>
+</html>

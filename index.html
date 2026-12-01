@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Coders of Pune | Tech Events &amp; Opportunities</title>
+  <meta name="description" content="Pune's Tech Scene. All in One Place. Discover hackathons, developer meetups, workshops, tech talks, and career opportunities across Pune and PCMC." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Coders of Pune | Tech Events &amp; Opportunities" />
+  <meta property="og:description" content="Find hackathons, developer meetups, workshops, tech talks, and career opportunities happening around Pune and beyond." />
+  <meta property="og:url" content="https://coders-of-pune.netlify.app/" />
+  <meta property="og:image" content="https://coders-of-pune.netlify.app/assets/images/logo.png" />
+  <meta name="theme-color" content="#0070f3" />
+  <link rel="icon" type="image/png" href="/assets/images/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <main class="main-content">
+    <!-- Hero Section -->
+    <section class="hero-section">
+      <div class="hero-bg-grid" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="hero-kicker">
+          <span class="hero-kicker-dot" aria-hidden="true"></span>
+          <span>Pune's Tech Scene. All in One Place.</span>
+        </div>
+
+        <h1 class="hero-title">Discover What's Happening in Pune's Tech Scene.</h1>
+        <p class="hero-subtitle">
+          Find hackathons, developer meetups, workshops, tech talks, and career opportunities happening around Pune and beyond.
+        </p>
+
+        <form id="hero-search-form" class="hero-search-form" role="search">
+          <div class="search-input-wrap">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              id="hero-search-input"
+              class="search-input"
+              type="search"
+              placeholder="Search hackathons, AI workshops, meetups, companies..."
+              aria-label="Search tech events in Pune"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary">Explore Events</button>
+        </form>
+
+        <div class="hero-locations">
+          <span class="hero-locations-label">Browse by location:</span>
+          <a href="/events.html?location=Pune" class="location-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0070f3" stroke-width="2" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span>Pune</span>
+          </a>
+          <a href="/events.html?location=PCMC" class="location-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0070f3" stroke-width="2" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span>PCMC</span>
+          </a>
+          <a href="/events.html?mode=Online" class="location-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0070f3" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <span>Online</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Categories Strip -->
+    <section class="container" style="padding-top: 18px;">
+      <div class="chip-rail" aria-label="Quick event categories">
+        <a href="/events.html" class="chip active">All Events</a>
+        <a href="/events.html?category=Hackathons" class="chip">Hackathons</a>
+        <a href="/events.html?category=Meetups" class="chip">Meetups</a>
+        <a href="/events.html?category=Workshops" class="chip">Workshops</a>
+        <a href="/events.html?category=AI%20%2F%20ML%20Events" class="chip">AI / ML</a>
+        <a href="/events.html?category=Web%20Development" class="chip">Web Dev</a>
+        <a href="/events.html?category=Cloud%20%26%20DevOps" class="chip">Cloud &amp; DevOps</a>
+        <a href="/events.html?category=Tech%20Talks" class="chip">Tech Talks</a>
+        <a href="/opportunities.html" class="chip">Jobs &amp; Internships</a>
+      </div>
+    </section>
+
+    <!-- 1. Featured Events -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Featured Events</h2>
+            <p class="section-subtitle">Handpicked tech gatherings worth showing up for</p>
+          </div>
+          <a href="/events.html" class="section-link">View all</a>
+        </div>
+        <div id="section-featured"></div>
+      </div>
+    </section>
+
+    <!-- 2. Happening This Week -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Happening This Week</h2>
+            <p class="section-subtitle">Upcoming sessions over the next 7 days</p>
+          </div>
+          <a href="/events.html?date=week" class="section-link">This week</a>
+        </div>
+        <div id="section-this-week"></div>
+      </div>
+    </section>
+
+    <!-- 3. Upcoming Hackathons -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Upcoming Hackathons</h2>
+            <p class="section-subtitle">Build, ship, and compete across Pune &amp; PCMC campuses</p>
+          </div>
+          <a href="/events.html?category=Hackathons" class="section-link">All hackathons</a>
+        </div>
+        <div id="section-hackathons"></div>
+      </div>
+    </section>
+
+    <!-- 4. Workshops & Technical Sessions -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Workshops &amp; Technical Sessions</h2>
+            <p class="section-subtitle">Hands-on AI/ML, Web, Cloud, and engineering deep dives</p>
+          </div>
+          <a href="/events.html?category=Workshops" class="section-link">All workshops</a>
+        </div>
+        <div id="section-workshops"></div>
+      </div>
+    </section>
+
+    <!-- 5. Developer Meetups -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Developer Meetups</h2>
+            <p class="section-subtitle">Offline networking, builder circles, and conferences</p>
+          </div>
+          <a href="/events.html?category=Meetups" class="section-link">All meetups</a>
+        </div>
+        <div id="section-meetups"></div>
+      </div>
+    </section>
+
+    <!-- 6. Online Events -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Online Events</h2>
+            <p class="section-subtitle">Remote sessions and webinars relevant to Pune's tech ecosystem</p>
+          </div>
+          <a href="/events.html?mode=Online" class="section-link">Online events</a>
+        </div>
+        <div id="section-online"></div>
+      </div>
+    </section>
+
+    <!-- 7. Jobs & Internships -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Jobs &amp; Internships</h2>
+            <p class="section-subtitle">Career openings, fresher roles, and technical programs</p>
+          </div>
+          <a href="/opportunities.html" class="section-link">All opportunities</a>
+        </div>
+        <div id="section-opportunities"></div>
+      </div>
+    </section>
+
+    <!-- 8. Community Updates -->
+    <section class="page-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2 class="section-title">Community Updates</h2>
+            <p class="section-subtitle">Announcements and highlights from Coders of Pune</p>
+          </div>
+          <a href="/community.html" class="section-link">Community hub</a>
+        </div>
+        <div id="section-community-updates"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Navigation"></nav>
+
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/layout.js"></script>
+  <script src="/assets/js/home.js"></script>
+</body>
+</html>

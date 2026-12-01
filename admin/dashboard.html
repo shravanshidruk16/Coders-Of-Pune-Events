@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Organizer Dashboard | Coders of Pune</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0070f3" />
+  <link rel="icon" type="image/png" href="/assets/images/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body class="no-bottom-nav">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/index.html" class="brand-link">
+        <img src="/assets/images/logo.png" alt="Coders of Pune" class="brand-logo" width="36" height="36" />
+        <div class="brand-text-group">
+          <span class="brand-name">Coders<span>Of</span>Pune</span>
+          <span class="brand-badge">Admin</span>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <span id="admin-owner-email" class="badge badge-neutral header-search-desktop"></span>
+        <a href="/index.html" class="btn btn-secondary btn-sm">View Site</a>
+        <button type="button" id="admin-logout-btn" class="btn btn-danger btn-sm">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content" style="padding: 20px 0 48px;">
+    <div class="container">
+      <!-- Local Unsynced Banner -->
+      <div id="local-sync-banner" class="hidden" style="background:var(--brand-sky); border:1px solid #bfdbfe; border-radius:var(--radius-md); padding:12px 16px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div style="font-size:0.86rem; color:var(--brand-navy);">
+          <strong>Live in this browser:</strong> Download <code>events.json</code> and commit it to <code>/data/events.json</code> when ready to publish globally on Netlify.
+        </div>
+        <button type="button" id="quick-export-json-btn" class="btn btn-primary btn-sm">Download events.json</button>
+      </div>
+
+      <!-- Overview Stats -->
+      <section aria-label="Dashboard Overview">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Events</div>
+            <div id="stat-total-events" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Upcoming Events</div>
+            <div id="stat-upcoming-events" class="stat-value" style="color:var(--brand-blue);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Published</div>
+            <div id="stat-published-events" class="stat-value" style="color:var(--success-text);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Drafts</div>
+            <div id="stat-draft-events" class="stat-value" style="color:var(--warning-text);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Opportunities</div>
+            <div id="stat-total-opps" class="stat-value">0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recently Added -->
+      <section class="detail-card" style="margin-bottom:20px; padding:16px 18px;">
+        <h2 style="margin:0 0 8px; font-size:0.95rem; font-weight:750; color:var(--brand-navy);">Recently Added / Updated</h2>
+        <div id="recent-entries-list"></div>
+      </section>
+
+      <!-- Management Navigation Tabs -->
+      <div class="chip-rail" style="margin-bottom:16px;" role="tablist" aria-label="Admin Management Sections">
+        <button type="button" class="chip active" data-admin-tab="all-events">Manage Events</button>
+        <button type="button" class="chip" data-admin-tab="hackathons">Manage Hackathons</button>
+        <button type="button" class="chip" data-admin-tab="workshops">Workshops &amp; Sessions</button>
+        <button type="button" class="chip" data-admin-tab="meetups">Manage Meetups</button>
+        <button type="button" class="chip" data-admin-tab="opportunities">Jobs &amp; Opportunities</button>
+        <button type="button" class="chip" data-admin-tab="updates">Community Updates</button>
+        <button type="button" class="chip" data-admin-tab="sync">Export / Publish JSON</button>
+      </div>
+
+      <!-- Section Action Bar -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+        <h1 id="admin-section-title" style="margin:0; font-size:1.25rem; font-weight:800; color:var(--brand-navy);">Manage All Events</h1>
+        <button type="button" id="admin-primary-add-btn" class="btn btn-primary btn-sm">+ Add Event</button>
+      </div>
+
+      <div id="admin-search-wrap" class="search-box" style="margin-bottom:16px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="admin-search-input" type="search" placeholder="Search items in this section..." aria-label="Search admin entries" />
+      </div>
+
+      <div id="admin-section-list"></div>
+    </div>
+  </main>
+
+  <!-- Add / Edit Event Modal -->
+  <div id="event-form-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <h2 id="event-modal-title" class="modal-title">Add New Event</h2>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="event-form" style="display:flex; flex-direction:column; overflow:hidden; flex:1 1 auto;">
+        <div class="modal-body">
+          <div id="event-form-error" class="form-error hidden" style="margin-bottom:14px;"></div>
+          <input type="hidden" id="ev-id" />
+
+          <div class="form-grid form-grid-2">
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-title" class="form-label">Event Title <span class="req">*</span></label>
+              <input id="ev-title" type="text" class="form-input" placeholder="e.g., Pune AI Builders Hackathon 2026" required />
+            </div>
+
+            <div class="form-field">
+              <label for="ev-category" class="form-label">Event Category <span class="req">*</span></label>
+              <select id="ev-category" class="form-select" required></select>
+            </div>
+
+            <div class="form-field">
+              <label for="ev-organizer" class="form-label">Organiser <span class="req">*</span></label>
+              <input id="ev-organizer" type="text" class="form-input" placeholder="Coders of Pune" required />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-short-desc" class="form-label">Short Description <span class="req">*</span></label>
+              <input id="ev-short-desc" type="text" class="form-input" maxlength="200" placeholder="Concise 1-2 line summary for cards" required />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-full-desc" class="form-label">Full Description <span class="req">*</span></label>
+              <textarea id="ev-full-desc" class="form-textarea" placeholder="Agenda, speakers, eligibility, prizes, and details..." required></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="ev-date" class="form-label">Event Date (IST) <span class="req">*</span></label>
+              <input id="ev-date" type="date" class="form-input" required />
+            </div>
+
+            <div class="form-field">
+              <label for="ev-reg-deadline" class="form-label">Registration Deadline</label>
+              <input id="ev-reg-deadline" type="date" class="form-input" />
+            </div>
+
+            <div class="form-field">
+              <label for="ev-start-time" class="form-label">Start Time (IST) <span class="req">*</span></label>
+              <input id="ev-start-time" type="time" class="form-input" required />
+            </div>
+
+            <div class="form-field">
+              <label for="ev-end-time" class="form-label">End Time (IST) <span class="req">*</span></label>
+              <input id="ev-end-time" type="time" class="form-input" required />
+            </div>
+
+            <div class="form-field">
+              <label for="ev-mode" class="form-label">Format <span class="req">*</span></label>
+              <select id="ev-mode" class="form-select" required>
+                <option value="Offline">Offline</option>
+                <option value="Online">Online</option>
+                <option value="Hybrid">Hybrid</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="ev-location" class="form-label">Location (Pune / PCMC / Online) <span class="req">*</span></label>
+              <input id="ev-location" type="text" class="form-input" placeholder="e.g., Pune, Baner / PCMC / Online" required />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-venue" class="form-label">Venue Address / Online Meeting Info</label>
+              <input id="ev-venue" type="text" class="form-input" placeholder="Full street address or Google Meet / Zoom joining note" />
+            </div>
+
+            <div class="form-field">
+              <label for="ev-pricing" class="form-label">Free / Paid <span class="req">*</span></label>
+              <select id="ev-pricing" class="form-select">
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+              </select>
+            </div>
+
+            <div id="ev-price-wrap" class="form-field hidden">
+              <label for="ev-price" class="form-label">Price (INR) <span class="req">*</span></label>
+              <input id="ev-price" type="number" min="1" class="form-input" placeholder="e.g., 199" />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-reg-url" class="form-label">Registration URL <span class="req">*</span></label>
+              <input id="ev-reg-url" type="url" class="form-input" placeholder="https://lu.ma/..." required />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-poster" class="form-label">Event Poster Image URL</label>
+              <input id="ev-poster" type="url" class="form-input" placeholder="https://..." />
+              <img id="ev-poster-preview" class="hidden" alt="Poster preview" style="margin-top:8px; max-height:140px; border-radius:10px; object-fit:cover; border:1px solid var(--border-light);" />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-tags" class="form-label">Tags (comma separated)</label>
+              <input id="ev-tags" type="text" class="form-input" placeholder="Python, Agentic AI, Students, Networking" />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="ev-additional" class="form-label">Additional Information</label>
+              <textarea id="ev-additional" class="form-textarea" style="min-height:72px;" placeholder="Bring your laptop, ID card required, refreshments provided..."></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="ev-status" class="form-label">Status</label>
+              <select id="ev-status" class="form-select">
+                <option value="published">Published (Visible on site)</option>
+                <option value="draft">Draft (Hidden from public)</option>
+              </select>
+            </div>
+
+            <div class="form-field" style="justify-content:flex-end;">
+              <label class="checkbox-row">
+                <input id="ev-featured" type="checkbox" />
+                <span style="font-size:0.88rem; font-weight:600;">Mark as Featured Event</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Event</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Opportunity Modal -->
+  <div id="opp-form-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="opp-modal-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <h2 id="opp-modal-title" class="modal-title">Add Job / Opportunity</h2>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="opp-form" style="display:flex; flex-direction:column; overflow:hidden; flex:1 1 auto;">
+        <div class="modal-body">
+          <div id="opp-form-error" class="form-error hidden" style="margin-bottom:14px;"></div>
+          <input type="hidden" id="opp-id" />
+
+          <div class="form-grid form-grid-2">
+            <div class="form-field">
+              <label for="opp-title" class="form-label">Job / Opportunity Title <span class="req">*</span></label>
+              <input id="opp-title" type="text" class="form-input" placeholder="e.g., AI Engineering Intern" required />
+            </div>
+
+            <div class="form-field">
+              <label for="opp-company" class="form-label">Company / Organisation <span class="req">*</span></label>
+              <input id="opp-company" type="text" class="form-input" placeholder="Company name" required />
+            </div>
+
+            <div class="form-field">
+              <label for="opp-category" class="form-label">Category <span class="req">*</span></label>
+              <select id="opp-category" class="form-select" required></select>
+            </div>
+
+            <div class="form-field">
+              <label for="opp-work-mode" class="form-label">Work Mode <span class="req">*</span></label>
+              <select id="opp-work-mode" class="form-select" required>
+                <option value="Hybrid">Hybrid</option>
+                <option value="Onsite">Onsite</option>
+                <option value="Remote">Remote</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="opp-location" class="form-label">Location <span class="req">*</span></label>
+              <input id="opp-location" type="text" class="form-input" placeholder="Pune / PCMC / Remote" required />
+            </div>
+
+            <div class="form-field">
+              <label for="opp-eligibility" class="form-label">Experience / Eligibility <span class="req">*</span></label>
+              <input id="opp-eligibility" type="text" class="form-input" placeholder="e.g., 2026/2027 Batch, 0-1 yrs" required />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="opp-desc" class="form-label">Description <span class="req">*</span></label>
+              <textarea id="opp-desc" class="form-textarea" placeholder="Role summary, required skills, stipend/CTC info..." required></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="opp-deadline" class="form-label">Application Deadline</label>
+              <input id="opp-deadline" type="date" class="form-input" />
+            </div>
+
+            <div class="form-field">
+              <label for="opp-posted-date" class="form-label">Posted Date</label>
+              <input id="opp-posted-date" type="date" class="form-input" />
+            </div>
+
+            <div class="form-field" style="grid-column:1 / -1;">
+              <label for="opp-url" class="form-label">Application URL <span class="req">*</span></label>
+              <input id="opp-url" type="url" class="form-input" placeholder="https://..." required />
+            </div>
+
+            <div class="form-field">
+              <label for="opp-status" class="form-label">Status</label>
+              <select id="opp-status" class="form-select">
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Opportunity</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Community Update Modal -->
+  <div id="update-form-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upd-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="upd-modal-title" class="modal-title">Add Community Update</h2>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="update-form">
+        <div class="modal-body">
+          <div id="upd-form-error" class="form-error hidden" style="margin-bottom:14px;"></div>
+          <input type="hidden" id="upd-id" />
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="upd-title" class="form-label">Update Title <span class="req">*</span></label>
+              <input id="upd-title" type="text" class="form-input" required />
+            </div>
+            <div class="form-grid form-grid-2">
+              <div class="form-field">
+                <label for="upd-tag" class="form-label">Tag</label>
+                <input id="upd-tag" type="text" class="form-input" value="Announcement" />
+              </div>
+              <div class="form-field">
+                <label for="upd-date" class="form-label">Date</label>
+                <input id="upd-date" type="date" class="form-input" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="upd-desc" class="form-label">Description <span class="req">*</span></label>
+              <textarea id="upd-desc" class="form-textarea" required></textarea>
+            </div>
+            <div class="form-field">
+              <label for="upd-url" class="form-label">Optional Link URL</label>
+              <input id="upd-url" type="url" class="form-input" placeholder="https://..." />
+            </div>
+            <div class="form-field">
+              <label for="upd-status" class="form-label">Status</label>
+              <select id="upd-status" class="form-select">
+                <option value="published">Published</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm Permanent Deletion">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title">Confirm Permanent Deletion</h2>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="delete-confirm-text" style="margin:0; font-size:0.95rem; color:var(--text-secondary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+        <button type="button" id="confirm-delete-btn" class="btn btn-danger-solid">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/admin-auth.js"></script>
+  <script src="/assets/js/admin-dashboard.js"></script>
+</body>
+</html>
