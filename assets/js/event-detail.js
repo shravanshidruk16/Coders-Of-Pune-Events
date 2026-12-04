@@ -306,7 +306,7 @@
       const nowSaved = window.COPStore.toggleSaveEvent(ev.id);
       saveDetailBtn.className = `btn ${nowSaved ? 'btn-soft' : 'btn-secondary'} btn-sm`;
       saveDetailBtn.querySelector('span').textContent = nowSaved ? 'Saved' : 'Save';
-      showToast(nowSaved ? 'Event saved locally' : 'Removed from saved events');
+      showToast(nowSaved ? 'Event bookmarked for this view' : 'Removed from bookmarks');
     });
   }
 

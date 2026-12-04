@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Coders of Pune — Single-Owner Organizer Authentication
+   Coders of Pune — Single-Owner Organizer Authentication (In-Memory Only)
+   Zero localStorage, zero sessionStorage, zero cookies.
    ========================================================================== */
 
 (function (global) {
@@ -7,27 +8,15 @@
 
   const OWNER_EMAIL = 'shravanshidruk1605@gmail.com';
   const OWNER_PASS = 'shidruk@1605';
-  const SESSION_KEY = 'cop_owner_session_v1';
-  const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+  let inMemorySession = null;
 
   function getSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || parsed.email !== OWNER_EMAIL) return null;
-      if (!parsed.expiresAt || Date.now() > parsed.expiresAt) {
-        localStorage.removeItem(SESSION_KEY);
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
+    return inMemorySession;
   }
 
   function isAuthenticated() {
-    return Boolean(getSession());
+    return Boolean(inMemorySession && inMemorySession.email === OWNER_EMAIL);
   }
 
   function login(email, password) {
@@ -35,37 +24,34 @@
     const cleanPass = String(password || '');
 
     if (cleanEmail === OWNER_EMAIL.toLowerCase() && cleanPass === OWNER_PASS) {
-      const session = {
+      inMemorySession = {
         email: OWNER_EMAIL,
+        password: cleanPass,
         role: 'owner',
-        loggedInAt: new Date().toISOString(),
-        expiresAt: Date.now() + SESSION_TTL_MS
+        githubToken: '',
+        loggedInAt: new Date().toISOString()
       };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      return { ok: true, session };
+      return { ok: true, session: inMemorySession };
     }
 
     return { ok: false, error: 'Invalid organizer email or password.' };
   }
 
-  function logout() {
-    localStorage.removeItem(SESSION_KEY);
-    window.location.href = '/admin/index.html';
+  function setSessionGithubToken(token) {
+    if (inMemorySession) {
+      inMemorySession.githubToken = String(token || '').trim();
+    }
   }
 
-  function requireAuth() {
-    if (!isAuthenticated()) {
-      window.location.replace('/admin/index.html');
-      return false;
-    }
-    return true;
+  function logout() {
+    inMemorySession = null;
   }
 
   global.COPAdminAuth = {
     isAuthenticated,
     getSession,
     login,
-    logout,
-    requireAuth
+    setSessionGithubToken,
+    logout
   };
 })(window);

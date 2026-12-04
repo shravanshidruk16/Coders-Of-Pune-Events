@@ -376,7 +376,7 @@
         const nowSaved = global.COPStore.toggleSaveEvent(id);
         saveBtn.classList.toggle('saved', nowSaved);
         saveBtn.setAttribute('aria-label', nowSaved ? 'Remove saved event' : 'Save event');
-        showToast(nowSaved ? 'Event saved locally' : 'Removed from saved events');
+        showToast(nowSaved ? 'Event bookmarked for this view' : 'Removed from bookmarks');
         return;
       }
 

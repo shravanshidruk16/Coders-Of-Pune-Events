@@ -1,17 +1,16 @@
 /* ==========================================================================
-   Coders of Pune — Owner Admin Dashboard Logic (CRUD + JSON Export/Import)
+   Coders of Pune — Owner Admin Login & Global Dashboard Controller
+   Zero localStorage / zero sessionStorage / zero cookies.
+   All mutations publish globally via /.netlify/functions/content -> GitHub.
    ========================================================================== */
 
 (function () {
   'use strict';
 
-  if (!window.COPAdminAuth.requireAuth()) return;
-
   const {
     EVENT_CATEGORIES,
     OPPORTUNITY_CATEGORIES,
     escapeHtml,
-    safeHttpUrl,
     normalizeUserUrl,
     generateId,
     isEventUpcoming,
@@ -26,41 +25,64 @@
   const state = {
     activeSection: 'all-events',
     searchQuery: '',
-    pendingDelete: null, // { type: 'event'|'opportunity'|'update', id, label }
+    pendingDelete: null,
+    globalStatus: { functionAvailable: false, githubConfigured: false },
     data: { events: [], opportunities: [], updates: [] }
   };
 
+  function showLoginView() {
+    document.getElementById('admin-login-view')?.classList.remove('hidden');
+    document.getElementById('admin-dashboard-view')?.classList.add('hidden');
+    const passInput = document.getElementById('login-password');
+    if (passInput) passInput.value = '';
+  }
+
+  async function showDashboardView() {
+    document.getElementById('admin-login-view')?.classList.add('hidden');
+    document.getElementById('admin-dashboard-view')?.classList.remove('hidden');
+    const session = window.COPAdminAuth.getSession();
+    const emailEl = document.getElementById('admin-owner-email');
+    if (emailEl && session) emailEl.textContent = session.email;
+    await refreshData();
+  }
+
   async function refreshData() {
-    state.data = await window.COPStore.loadData();
+    const [status, data] = await Promise.all([
+      window.COPStore.getGlobalStatus(),
+      window.COPStore.loadData()
+    ]);
+    state.globalStatus = status;
+    state.data = data;
+    renderSyncBanner();
     renderStats();
     renderRecentEntries();
     renderSectionContent();
-    renderSyncBanner();
   }
 
   function renderSyncBanner() {
-    const banner = document.getElementById('local-sync-banner');
+    const banner = document.getElementById('global-sync-banner');
     const textEl = document.getElementById('sync-banner-text');
-    const setupBtn = document.getElementById('open-sync-tab-btn');
-    if (!banner) return;
+    if (!banner || !textEl) return;
 
-    const connected = window.COPStore.isGitHubConnected();
-    const hasOverride = window.COPStore.hasLocalOverride();
+    const session = window.COPAdminAuth.getSession();
+    const hasEnvToken = Boolean(state.globalStatus.githubConfigured);
+    const hasSessionToken = Boolean(session?.githubToken);
 
-    if (connected) {
-      banner.classList.remove('hidden');
-      if (textEl) {
-        textEl.innerHTML = '<strong>Global GitHub Sync active:</strong> Every add, edit, or delete automatically commits <code>/data/events.json</code> and redeploys Netlify globally.';
-      }
-      if (setupBtn) setupBtn.textContent = 'Sync Settings';
-    } else if (hasOverride) {
-      banner.classList.remove('hidden');
-      if (textEl) {
-        textEl.innerHTML = '<strong>Saved in this browser.</strong> Connect GitHub Sync (1-time) or download <code>events.json</code> so your changes appear globally on all devices.';
-      }
-      if (setupBtn) setupBtn.textContent = 'Global Sync Setup';
+    if (hasEnvToken) {
+      banner.style.background = '#ecfdf5';
+      banner.style.borderColor = '#a7f3d0';
+      textEl.innerHTML =
+        '<strong>Global Live Publishing Active:</strong> Connected to GitHub via Netlify. Every add, edit, or delete updates <code>/data/events.json</code> globally for everyone (including Incognito).';
+    } else if (hasSessionToken) {
+      banner.style.background = '#ecfdf5';
+      banner.style.borderColor = '#a7f3d0';
+      textEl.innerHTML =
+        '<strong>Session Global Token Active:</strong> Changes you make in this session will publish globally to GitHub <code>/data/events.json</code>.';
     } else {
-      banner.classList.add('hidden');
+      banner.style.background = '#fffbeb';
+      banner.style.borderColor = '#fde68a';
+      textEl.innerHTML =
+        '<strong>Action Needed for Global Publishing:</strong> Set <code>GITHUB_TOKEN</code> in Netlify Environment Variables (1-time), or enter your GitHub Fine-Grained Token in <strong>Global Publish &amp; JSON</strong> for this session.';
     }
   }
 
@@ -68,22 +90,16 @@
     const events = state.data.events || [];
     const opps = state.data.opportunities || [];
 
-    const totalEvents = events.length;
-    const upcomingEvents = events.filter((e) => e.status === 'published' && isEventUpcoming(e)).length;
-    const publishedEvents = events.filter((e) => e.status === 'published').length;
-    const draftEvents = events.filter((e) => e.status !== 'published').length;
-    const totalOpps = opps.length;
-
     const setStat = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.textContent = String(val);
     };
 
-    setStat('stat-total-events', totalEvents);
-    setStat('stat-upcoming-events', upcomingEvents);
-    setStat('stat-published-events', publishedEvents);
-    setStat('stat-draft-events', draftEvents);
-    setStat('stat-total-opps', totalOpps);
+    setStat('stat-total-events', events.length);
+    setStat('stat-upcoming-events', events.filter((e) => e.status === 'published' && isEventUpcoming(e)).length);
+    setStat('stat-published-events', events.filter((e) => e.status === 'published').length);
+    setStat('stat-draft-events', events.filter((e) => e.status !== 'published').length);
+    setStat('stat-total-opps', opps.length);
   }
 
   function renderRecentEntries() {
@@ -110,7 +126,7 @@
       .slice(0, 5);
 
     if (!combined.length) {
-      el.innerHTML = `<p style="margin:0; font-size:0.86rem; color:var(--text-muted);">No entries added yet. Use the buttons above to create your first event or opportunity.</p>`;
+      el.innerHTML = `<p style="margin:0; font-size:0.86rem; color:var(--text-muted);">No global entries published yet. Add your first event or opportunity below.</p>`;
       return;
     }
 
@@ -141,7 +157,6 @@
       } else if (state.activeSection === 'meetups') {
         if (!['Meetups', 'Conferences', 'Community Events'].includes(ev.category)) return false;
       }
-
       if (q) {
         const hay = `${ev.title} ${ev.category} ${ev.location} ${ev.organizer}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -162,7 +177,7 @@
     });
 
     if (state.activeSection === 'sync') {
-      if (titleEl) titleEl.textContent = 'Publish & Backup Site Data (events.json)';
+      if (titleEl) titleEl.textContent = 'Global Publish Settings & JSON Backup';
       addBtn?.classList.add('hidden');
       searchWrap?.classList.add('hidden');
       renderSyncPanel(listEl);
@@ -187,7 +202,7 @@
           <div class="empty-state">
             <div class="empty-state-icon">${icon('briefcase', 22)}</div>
             <h3 class="empty-state-title">No opportunities yet</h3>
-            <p class="empty-state-desc">Add internships, fresher roles, AI/ML jobs, or scholarships to display on the Opportunities page.</p>
+            <p class="empty-state-desc">Add internships, fresher roles, AI/ML jobs, or scholarships to publish globally.</p>
             <button type="button" class="btn btn-primary btn-sm" id="empty-add-opp-btn">${icon('plus', 15)} Add Opportunity</button>
           </div>`;
         document.getElementById('empty-add-opp-btn')?.addEventListener('click', () => openOppModal(null));
@@ -213,12 +228,8 @@
               <button type="button" class="btn btn-secondary btn-sm" data-toggle-opp-status="${escapeHtml(opp.id)}">
                 ${opp.status === 'published' ? 'Unpublish' : 'Publish'}
               </button>
-              <button type="button" class="btn btn-soft btn-sm" data-edit-opp="${escapeHtml(opp.id)}">
-                ${icon('edit', 14)} Edit
-              </button>
-              <button type="button" class="btn btn-danger btn-sm" data-delete-opp="${escapeHtml(opp.id)}">
-                ${icon('trash', 14)} Delete
-              </button>
+              <button type="button" class="btn btn-soft btn-sm" data-edit-opp="${escapeHtml(opp.id)}">${icon('edit', 14)} Edit</button>
+              <button type="button" class="btn btn-danger btn-sm" data-delete-opp="${escapeHtml(opp.id)}">${icon('trash', 14)} Delete</button>
             </div>
           </div>`
         )
@@ -236,7 +247,7 @@
           <div class="empty-state">
             <div class="empty-state-icon">${icon('megaphone', 22)}</div>
             <h3 class="empty-state-title">No community updates yet</h3>
-            <p class="empty-state-desc">Post announcements, speaker calls, or community recaps for the Discover &amp; Community pages.</p>
+            <p class="empty-state-desc">Post announcements, speaker calls, or community recaps globally.</p>
             <button type="button" class="btn btn-primary btn-sm" id="empty-add-upd-btn">${icon('plus', 15)} Add Update</button>
           </div>`;
         document.getElementById('empty-add-upd-btn')?.addEventListener('click', () => openUpdateModal(null));
@@ -265,7 +276,6 @@
       return;
     }
 
-    // Event management sections
     const sectionTitles = {
       'all-events': 'Manage All Events',
       hackathons: 'Manage Hackathons & Competitions',
@@ -282,7 +292,7 @@
         <div class="empty-state">
           <div class="empty-state-icon">${icon('calendar', 22)}</div>
           <h3 class="empty-state-title">No events in this section</h3>
-          <p class="empty-state-desc">Create an event using the Add Event button. Save as Draft to preview or Published to show publicly.</p>
+          <p class="empty-state-desc">Create an event using the Add Event button. Published events appear immediately for all visitors globally.</p>
           <button type="button" class="btn btn-primary btn-sm" id="empty-add-event-btn">${icon('plus', 15)} Add Event</button>
         </div>`;
       document.getElementById('empty-add-event-btn')?.addEventListener('click', () => {
@@ -322,69 +332,60 @@
               <button type="button" class="btn btn-secondary btn-sm" data-toggle-event-status="${escapeHtml(ev.id)}">
                 ${ev.status === 'published' ? 'Move to Draft' : 'Publish'}
               </button>
-              <button type="button" class="btn btn-soft btn-sm" data-edit-event="${escapeHtml(ev.id)}">
-                ${icon('edit', 14)} Edit
-              </button>
-              <button type="button" class="btn btn-danger btn-sm" data-delete-event="${escapeHtml(ev.id)}">
-                ${icon('trash', 14)} Delete
-              </button>
+              <button type="button" class="btn btn-soft btn-sm" data-edit-event="${escapeHtml(ev.id)}">${icon('edit', 14)} Edit</button>
+              <button type="button" class="btn btn-danger btn-sm" data-delete-event="${escapeHtml(ev.id)}">${icon('trash', 14)} Delete</button>
             </div>
-          </div>
-        `;
+          </div>`;
       })
       .join('')}</div>`;
   }
 
   function renderSyncPanel(container) {
-    const cfg = window.COPStore.getGitHubConfig();
-    const connected = window.COPStore.isGitHubConnected();
+    const session = window.COPAdminAuth.getSession();
+    const envConnected = Boolean(state.globalStatus.githubConfigured);
+    const hasSessionToken = Boolean(session?.githubToken);
 
     container.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:18px;">
         <div class="detail-card" style="display:flex; flex-direction:column; gap:14px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
             <div>
-              <h3 style="margin:0 0 4px; font-size:1.05rem; color:var(--brand-navy);">1. Automatic Global Sync (GitHub → Netlify)</h3>
+              <h3 style="margin:0 0 4px; font-size:1.05rem; color:var(--brand-navy);">Global Publishing Status (Netlify + GitHub)</h3>
               <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">
-                Connect a Fine-Grained GitHub Token once (stored only in this browser). Every event or opportunity you save will automatically update <code>data/events.json</code> in your GitHub repo and redeploy Netlify globally for all visitors.
+                This site uses zero localStorage and zero cookies for event data. All changes write directly to <code>data/events.json</code> in <code>shravanshidruk16/Coders-Of-Pune-Events</code> so everyone sees updates immediately in Incognito and across all devices.
               </p>
             </div>
-            <span class="badge ${connected ? 'badge-green' : 'badge-amber'}">${connected ? 'Connected' : 'Not Connected'}</span>
+            <span class="badge ${envConnected || hasSessionToken ? 'badge-green' : 'badge-amber'}">
+              ${envConnected ? 'Netlify GITHUB_TOKEN Set' : hasSessionToken ? 'Session Token Active' : 'Token Required'}
+            </span>
           </div>
 
-          <form id="github-sync-form" class="form-grid form-grid-2">
-            <div class="form-field">
-              <label for="gh-owner" class="form-label">GitHub Username / Owner</label>
-              <input id="gh-owner" type="text" class="form-input" value="${escapeHtml(cfg.owner)}" required />
-            </div>
-            <div class="form-field">
-              <label for="gh-repo" class="form-label">Repository Name</label>
-              <input id="gh-repo" type="text" class="form-input" value="${escapeHtml(cfg.repo)}" required />
-            </div>
-            <div class="form-field">
-              <label for="gh-branch" class="form-label">Branch</label>
-              <input id="gh-branch" type="text" class="form-input" value="${escapeHtml(cfg.branch)}" required />
-            </div>
-            <div class="form-field">
-              <label for="gh-token" class="form-label">Fine-Grained GitHub Token (Contents: Read &amp; Write)</label>
-              <input id="gh-token" type="password" class="form-input" value="${escapeHtml(cfg.token)}" placeholder="github_pat_..." />
-            </div>
-            <div style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px;">
-              <button type="submit" class="btn btn-primary btn-sm">Save &amp; Sync Now</button>
-              <button type="button" id="gh-pull-btn" class="btn btn-soft btn-sm">Pull Latest from GitHub</button>
-              ${connected ? '<button type="button" id="gh-disconnect-btn" class="btn btn-danger btn-sm">Disconnect Token</button>' : ''}
-            </div>
-          </form>
+          ${
+            !envConnected
+              ? `
+              <div style="background:var(--bg-page); border:1px solid var(--border-light); border-radius:var(--radius-sm); padding:14px;">
+                <div style="font-weight:700; font-size:0.9rem; color:var(--brand-navy); margin-bottom:6px;">
+                  Permanent 1-Time Setup (Recommended):
+                </div>
+                <p style="margin:0 0 10px; font-size:0.84rem; color:var(--text-secondary);">
+                  In Netlify Dashboard → <strong>Site configuration → Environment variables</strong>, add <code>GITHUB_TOKEN</code> (a GitHub Fine-Grained Token for <code>shravanshidruk16/Coders-Of-Pune-Events</code> with <em>Contents: Read and Write</em>) and trigger a redeploy. After that, publishing works from any device automatically.
+                </p>
+                <form id="session-token-form" style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <input id="session-gh-token-input" type="password" class="form-input" style="flex:1; min-width:220px;" placeholder="Or paste GitHub token for this session only..." value="${escapeHtml(session?.githubToken || '')}" />
+                  <button type="submit" class="btn btn-primary btn-sm">Apply Session Token</button>
+                </form>
+              </div>`
+              : ''
+          }
         </div>
 
         <div class="detail-card" style="display:flex; flex-direction:column; gap:14px;">
           <div>
-            <h3 style="margin:0 0 6px; font-size:1.05rem; color:var(--brand-navy);">2. Manual JSON Export / Import</h3>
+            <h3 style="margin:0 0 6px; font-size:1.05rem; color:var(--brand-navy);">Backup &amp; Bulk Import</h3>
             <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">
-              Prefer manual control? Download <code>events.json</code> and commit it to <code>/data/events.json</code> in GitHub.
+              Download a snapshot of the live global <code>events.json</code> or import a JSON file globally.
             </p>
           </div>
-
           <div style="display:flex; flex-wrap:wrap; gap:10px;">
             <button type="button" id="export-json-btn" class="btn btn-primary btn-sm">
               ${icon('download', 15)} Download events.json
@@ -393,50 +394,21 @@
               Copy JSON
             </button>
             <label class="btn btn-soft btn-sm" style="cursor:pointer;">
-              ${icon('upload', 15)} Import events.json
+              ${icon('upload', 15)} Import events.json Globally
               <input type="file" id="import-json-input" accept="application/json,.json" class="sr-only" />
             </label>
-            <button type="button" id="reset-baseline-btn" class="btn btn-danger btn-sm">
-              Reset Local Changes to Repo File
-            </button>
           </div>
         </div>
       </div>
     `;
 
-    document.getElementById('github-sync-form')?.addEventListener('submit', async (e) => {
+    document.getElementById('session-token-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
-      window.COPStore.saveGitHubConfig({
-        owner: document.getElementById('gh-owner').value,
-        repo: document.getElementById('gh-repo').value,
-        branch: document.getElementById('gh-branch').value,
-        token: document.getElementById('gh-token').value
-      });
-      const res = await window.COPStore.syncToGitHub('Sync events.json from Coders of Pune Admin');
-      if (res.ok) {
-        showToast('Connected & synced to GitHub! Netlify will redeploy shortly.', 'success');
-      } else if (res.skipped) {
-        showToast('Token cleared / not provided.', 'error');
-      } else {
-        showToast('GitHub sync failed: ' + res.error, 'error');
-      }
-      await refreshData();
-    });
-
-    document.getElementById('gh-pull-btn')?.addEventListener('click', async () => {
-      try {
-        await window.COPStore.pullFromGitHub();
-        showToast('Pulled latest events.json from GitHub!', 'success');
-        await refreshData();
-      } catch (err) {
-        showToast(err.message || 'Pull failed', 'error');
-      }
-    });
-
-    document.getElementById('gh-disconnect-btn')?.addEventListener('click', async () => {
-      window.COPStore.clearGitHubConfig();
-      showToast('GitHub token removed from this browser');
-      await refreshData();
+      const tok = document.getElementById('session-gh-token-input').value.trim();
+      window.COPAdminAuth.setSessionGithubToken(tok);
+      renderSyncBanner();
+      renderSyncPanel(container);
+      showToast(tok ? 'Session GitHub token set (in memory only)' : 'Session token cleared', 'success');
     });
 
     document.getElementById('export-json-btn')?.addEventListener('click', async () => {
@@ -451,13 +423,13 @@
         URL.revokeObjectURL(a.href);
         a.remove();
       }, 100);
-      showToast('Downloaded updated events.json!', 'success');
+      showToast('Downloaded live events.json!', 'success');
     });
 
     document.getElementById('copy-json-btn')?.addEventListener('click', async () => {
       const jsonStr = await window.COPStore.exportJsonString();
       await navigator.clipboard.writeText(jsonStr);
-      showToast('Copied events.json to clipboard!', 'success');
+      showToast('Copied live events.json!', 'success');
     });
 
     document.getElementById('import-json-input')?.addEventListener('change', (e) => {
@@ -466,30 +438,23 @@
       const reader = new FileReader();
       reader.onload = async () => {
         try {
-          window.COPStore.importJsonString(String(reader.result || ''));
-          showToast('Imported events.json successfully!', 'success');
+          await window.COPStore.importJsonString(String(reader.result || ''));
+          showToast('Imported & published globally!', 'success');
           await refreshData();
         } catch (err) {
-          showToast(err.message || 'Invalid JSON file', 'error');
+          showToast(err.message || 'Import failed', 'error');
         }
       };
       reader.readAsText(file);
     });
-
-    document.getElementById('reset-baseline-btn')?.addEventListener('click', async () => {
-      window.COPStore.resetToRepoBaseline();
-      showToast('Reset to repository /data/events.json', 'success');
-      await refreshData();
-    });
   }
 
-  /* ---- Event Modal (Add / Edit) ---- */
+  /* ---- Event Modal ---- */
   function openEventModal(ev = null, defaultCategory = 'Hackathons') {
     const modal = document.getElementById('event-form-modal');
-    const form = document.getElementById('event-form');
     const errBox = document.getElementById('event-form-error');
     const titleEl = document.getElementById('event-modal-title');
-    if (!modal || !form) return;
+    if (!modal) return;
 
     errBox.classList.add('hidden');
     errBox.textContent = '';
@@ -544,7 +509,7 @@
   }
 
   function updatePosterPreview() {
-    const url = safeHttpUrl(document.getElementById('ev-poster')?.value || '');
+    const url = normalizeUserUrl(document.getElementById('ev-poster')?.value || '');
     const preview = document.getElementById('ev-poster-preview');
     if (!preview) return;
     if (url) {
@@ -559,10 +524,12 @@
   async function handleEventSubmit(e) {
     e.preventDefault();
     const errBox = document.getElementById('event-form-error');
+    const submitBtn = document.getElementById('ev-submit-btn');
     const showErr = (msg) => {
       errBox.textContent = msg;
       errBox.classList.remove('hidden');
     };
+    errBox.classList.add('hidden');
 
     const id = document.getElementById('ev-id').value || generateId('evt');
     const title = document.getElementById('ev-title').value.trim();
@@ -604,47 +571,46 @@
       return showErr('Please enter a valid Event Poster image URL.');
     }
 
-    const tags = tagsRaw
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const tags = tagsRaw.split(',').map((t) => t.trim()).filter(Boolean);
 
-    const { sync } = await window.COPStore.upsertEvent({
-      id,
-      title,
-      category,
-      shortDescription,
-      fullDescription,
-      date,
-      startTime,
-      endTime,
-      mode,
-      location,
-      venueAddress,
-      organizer,
-      posterUrl,
-      isPaid,
-      price: isPaid ? price : '0',
-      registrationUrl,
-      registrationDeadline,
-      tags,
-      additionalInfo,
-      featured,
-      status
-    });
-
-    document.getElementById('event-form-modal').classList.remove('open');
-    if (sync?.ok) {
-      showToast('Event saved & synced globally to GitHub!', 'success');
-    } else if (sync && !sync.skipped) {
-      showToast('Saved locally, but GitHub sync failed: ' + sync.error, 'error');
-    } else {
-      showToast('Event saved! (Visible immediately in this browser)', 'success');
+    try {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Publishing globally...';
+      await window.COPStore.upsertEvent({
+        id,
+        title,
+        category,
+        shortDescription,
+        fullDescription,
+        date,
+        startTime,
+        endTime,
+        mode,
+        location,
+        venueAddress,
+        organizer,
+        posterUrl,
+        isPaid,
+        price: isPaid ? price : '0',
+        registrationUrl,
+        registrationDeadline,
+        tags,
+        additionalInfo,
+        featured,
+        status
+      });
+      document.getElementById('event-form-modal').classList.remove('open');
+      showToast('Event published globally!', 'success');
+      await refreshData();
+    } catch (err) {
+      showErr(err.message || 'Could not publish globally.');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Save & Publish Globally';
     }
-    await refreshData();
   }
 
-  /* ---- Opportunity Modal (Add / Edit) ---- */
+  /* ---- Opportunity Modal ---- */
   function openOppModal(opp = null) {
     const modal = document.getElementById('opp-form-modal');
     const errBox = document.getElementById('opp-form-error');
@@ -679,10 +645,12 @@
   async function handleOppSubmit(e) {
     e.preventDefault();
     const errBox = document.getElementById('opp-form-error');
+    const submitBtn = document.getElementById('opp-submit-btn');
     const showErr = (msg) => {
       errBox.textContent = msg;
       errBox.classList.remove('hidden');
     };
+    errBox.classList.add('hidden');
 
     const id = document.getElementById('opp-id').value || generateId('opp');
     const title = document.getElementById('opp-title').value.trim();
@@ -705,24 +673,32 @@
       return showErr('Please enter a valid Application URL (e.g., https://company.com/apply).');
     }
 
-    const { sync } = await window.COPStore.upsertOpportunity({
-      id,
-      title,
-      company,
-      description,
-      category,
-      location,
-      workMode,
-      eligibility,
-      deadline,
-      applicationUrl,
-      postedDate,
-      status
-    });
-
-    document.getElementById('opp-form-modal').classList.remove('open');
-    showToast(sync?.ok ? 'Opportunity saved & synced globally!' : 'Opportunity saved!', 'success');
-    await refreshData();
+    try {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Publishing globally...';
+      await window.COPStore.upsertOpportunity({
+        id,
+        title,
+        company,
+        description,
+        category,
+        location,
+        workMode,
+        eligibility,
+        deadline,
+        applicationUrl,
+        postedDate,
+        status
+      });
+      document.getElementById('opp-form-modal').classList.remove('open');
+      showToast('Opportunity published globally!', 'success');
+      await refreshData();
+    } catch (err) {
+      showErr(err.message || 'Could not publish globally.');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Save & Publish Globally';
+    }
   }
 
   /* ---- Community Update Modal ---- */
@@ -745,6 +721,9 @@
   async function handleUpdateSubmit(e) {
     e.preventDefault();
     const errBox = document.getElementById('upd-form-error');
+    const submitBtn = document.getElementById('upd-submit-btn');
+    errBox.classList.add('hidden');
+
     const title = document.getElementById('upd-title').value.trim();
     const tag = document.getElementById('upd-tag').value.trim();
     const date = document.getElementById('upd-date').value || getNowISTDateKey();
@@ -764,49 +743,95 @@
       return;
     }
 
-    const { sync } = await window.COPStore.upsertUpdate({
-      id: document.getElementById('upd-id').value || generateId('upd'),
-      title,
-      tag,
-      date,
-      description,
-      linkUrl: normalizedUrl,
-      status
-    });
-
-    document.getElementById('update-form-modal').classList.remove('open');
-    showToast(sync?.ok ? 'Update saved & synced globally!' : 'Community update saved!', 'success');
-    await refreshData();
+    try {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Publishing globally...';
+      await window.COPStore.upsertUpdate({
+        id: document.getElementById('upd-id').value || generateId('upd'),
+        title,
+        tag,
+        date,
+        description,
+        linkUrl: normalizedUrl,
+        status
+      });
+      document.getElementById('update-form-modal').classList.remove('open');
+      showToast('Community update published globally!', 'success');
+      await refreshData();
+    } catch (err) {
+      errBox.textContent = err.message || 'Could not publish globally.';
+      errBox.classList.remove('hidden');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Save & Publish Globally';
+    }
   }
 
-  /* ---- Delete Confirmation Dialog ---- */
+  /* ---- Delete Confirmation ---- */
   function openDeleteConfirm(type, id, label) {
     state.pendingDelete = { type, id };
     const modal = document.getElementById('delete-confirm-modal');
     const textEl = document.getElementById('delete-confirm-text');
     if (textEl) {
-      textEl.textContent = `Are you sure you want to permanently delete "${label}"? This action cannot be undone.`;
+      textEl.textContent = `Are you sure you want to permanently delete "${label}" globally? This removes it for all visitors.`;
     }
     modal?.classList.add('open');
   }
 
   async function confirmDelete() {
     if (!state.pendingDelete) return;
+    const btn = document.getElementById('confirm-delete-btn');
     const { type, id } = state.pendingDelete;
-    let res;
-    if (type === 'event') res = await window.COPStore.deleteEvent(id);
-    if (type === 'opportunity') res = await window.COPStore.deleteOpportunity(id);
-    if (type === 'update') res = await window.COPStore.deleteUpdate(id);
 
-    state.pendingDelete = null;
-    document.getElementById('delete-confirm-modal')?.classList.remove('open');
-    showToast(res?.sync?.ok ? 'Deleted & synced globally!' : 'Deleted permanently', 'success');
-    await refreshData();
+    try {
+      btn.disabled = true;
+      btn.textContent = 'Deleting...';
+      if (type === 'event') await window.COPStore.deleteEvent(id);
+      if (type === 'opportunity') await window.COPStore.deleteOpportunity(id);
+      if (type === 'update') await window.COPStore.deleteUpdate(id);
+
+      state.pendingDelete = null;
+      document.getElementById('delete-confirm-modal')?.classList.remove('open');
+      showToast('Deleted globally!', 'success');
+      await refreshData();
+    } catch (err) {
+      showToast(err.message || 'Delete failed', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Delete Permanently';
+    }
   }
 
-  function bindGlobalAdminEvents() {
+  function bindEvents() {
+    // Login view bindings
+    const loginForm = document.getElementById('admin-login-form');
+    const emailInput = document.getElementById('login-email');
+    const passInput = document.getElementById('login-password');
+    const errBox = document.getElementById('login-error-box');
+    const toggleBtn = document.getElementById('toggle-password-btn');
+
+    toggleBtn?.addEventListener('click', () => {
+      const isPass = passInput.type === 'password';
+      passInput.type = isPass ? 'text' : 'password';
+      toggleBtn.setAttribute('aria-label', isPass ? 'Hide password' : 'Show password');
+    });
+
+    loginForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.classList.add('hidden');
+      const res = window.COPAdminAuth.login(emailInput.value, passInput.value);
+      if (res.ok) {
+        await showDashboardView();
+      } else {
+        errBox.textContent = res.error;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    // Dashboard bindings
     document.getElementById('admin-logout-btn')?.addEventListener('click', () => {
       window.COPAdminAuth.logout();
+      showLoginView();
     });
 
     document.querySelectorAll('[data-admin-tab]').forEach((tab) => {
@@ -814,6 +839,11 @@
         state.activeSection = tab.getAttribute('data-admin-tab');
         renderSectionContent();
       });
+    });
+
+    document.getElementById('open-sync-tab-btn')?.addEventListener('click', () => {
+      state.activeSection = 'sync';
+      renderSectionContent();
     });
 
     document.getElementById('admin-search-input')?.addEventListener('input', (e) => {
@@ -835,22 +865,6 @@
       openEventModal(null, defaultCat);
     });
 
-    document.getElementById('quick-export-json-btn')?.addEventListener('click', async () => {
-      const jsonStr = await window.COPStore.exportJsonString();
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'events.json';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-        a.remove();
-      }, 100);
-      showToast('Downloaded updated events.json!', 'success');
-    });
-
-    // List action delegation
     document.getElementById('admin-section-list')?.addEventListener('click', async (e) => {
       const editEv = e.target.closest('[data-edit-event]');
       if (editEv) {
@@ -863,10 +877,18 @@
       if (toggleEv) {
         const ev = state.data.events.find((x) => x.id === toggleEv.getAttribute('data-toggle-event-status'));
         if (ev) {
-          ev.status = ev.status === 'published' ? 'draft' : 'published';
-          await window.COPStore.upsertEvent(ev);
-          showToast(`Event moved to ${ev.status}`, 'success');
-          await refreshData();
+          try {
+            toggleEv.disabled = true;
+            await window.COPStore.upsertEvent({
+              ...ev,
+              status: ev.status === 'published' ? 'draft' : 'published'
+            });
+            showToast('Updated globally!', 'success');
+            await refreshData();
+          } catch (err) {
+            showToast(err.message || 'Update failed', 'error');
+            toggleEv.disabled = false;
+          }
         }
         return;
       }
@@ -889,10 +911,18 @@
       if (toggleOpp) {
         const opp = state.data.opportunities.find((x) => x.id === toggleOpp.getAttribute('data-toggle-opp-status'));
         if (opp) {
-          opp.status = opp.status === 'published' ? 'draft' : 'published';
-          await window.COPStore.upsertOpportunity(opp);
-          showToast(`Opportunity ${opp.status}`, 'success');
-          await refreshData();
+          try {
+            toggleOpp.disabled = true;
+            await window.COPStore.upsertOpportunity({
+              ...opp,
+              status: opp.status === 'published' ? 'draft' : 'published'
+            });
+            showToast('Updated globally!', 'success');
+            await refreshData();
+          } catch (err) {
+            showToast(err.message || 'Update failed', 'error');
+            toggleOpp.disabled = false;
+          }
         }
         return;
       }
@@ -918,12 +948,6 @@
       }
     });
 
-    document.getElementById('open-sync-tab-btn')?.addEventListener('click', () => {
-      state.activeSection = 'sync';
-      renderSectionContent();
-    });
-
-    // Forms & Modals
     document.getElementById('ev-date')?.addEventListener('change', updatePastDateWarning);
     document.getElementById('ev-end-time')?.addEventListener('change', updatePastDateWarning);
     document.getElementById('ev-pricing')?.addEventListener('change', togglePriceInput);
@@ -946,13 +970,13 @@
     });
   }
 
-  async function init() {
-    const session = window.COPAdminAuth.getSession();
-    const emailEl = document.getElementById('admin-owner-email');
-    if (emailEl && session) emailEl.textContent = session.email;
-
-    bindGlobalAdminEvents();
-    await refreshData();
+  function init() {
+    bindEvents();
+    if (window.COPAdminAuth.isAuthenticated()) {
+      showDashboardView();
+    } else {
+      showLoginView();
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

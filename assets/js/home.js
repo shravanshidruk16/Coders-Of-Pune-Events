@@ -121,11 +121,10 @@
       });
     }
 
-    const [events, opportunities, updates] = await Promise.all([
-      window.COPStore.getPublishedEvents(),
-      window.COPStore.getPublishedOpportunities(),
-      window.COPStore.getPublishedUpdates()
-    ]);
+    const data = await window.COPStore.loadData();
+    const events = (data.events || []).filter((e) => e && e.status === 'published');
+    const opportunities = (data.opportunities || []).filter((o) => o && o.status === 'published');
+    const updates = (data.updates || []).filter((u) => u && u.status === 'published');
 
     const upcoming = sortEventsAsc(events.filter(isEventUpcoming));
 
