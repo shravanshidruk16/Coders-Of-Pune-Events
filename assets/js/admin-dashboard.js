@@ -1,7 +1,6 @@
 /* ==========================================================================
-   Coders of Pune — Owner Admin Login & Global Dashboard Controller
+   Coders of Pune — Owner Admin Login & Supabase Dashboard Controller
    Zero localStorage / zero sessionStorage / zero cookies.
-   All mutations publish globally via /.netlify/functions/content -> GitHub.
    ========================================================================== */
 
 (function () {
@@ -26,7 +25,6 @@
     activeSection: 'all-events',
     searchQuery: '',
     pendingDelete: null,
-    globalStatus: { functionAvailable: false, githubConfigured: false },
     data: { events: [], opportunities: [], updates: [] }
   };
 
@@ -47,42 +45,41 @@
   }
 
   async function refreshData() {
-    const [status, data] = await Promise.all([
-      window.COPStore.getGlobalStatus(),
-      window.COPStore.loadData()
-    ]);
-    state.globalStatus = status;
-    state.data = data;
-    renderSyncBanner();
+    renderDbStatusBanner();
+    if (!window.COPStore.isConfigured()) {
+      state.data = { events: [], opportunities: [], updates: [] };
+      renderStats();
+      renderRecentEntries();
+      renderSectionContent();
+      return;
+    }
+
+    try {
+      state.data = await window.COPStore.loadAdminData();
+    } catch (err) {
+      showToast(err.message || 'Could not load Supabase data', 'error');
+      state.data = { events: [], opportunities: [], updates: [] };
+    }
     renderStats();
     renderRecentEntries();
     renderSectionContent();
   }
 
-  function renderSyncBanner() {
+  function renderDbStatusBanner() {
     const banner = document.getElementById('global-sync-banner');
     const textEl = document.getElementById('sync-banner-text');
     if (!banner || !textEl) return;
 
-    const session = window.COPAdminAuth.getSession();
-    const hasEnvToken = Boolean(state.globalStatus.githubConfigured);
-    const hasSessionToken = Boolean(session?.githubToken);
-
-    if (hasEnvToken) {
+    if (window.COPStore.isConfigured()) {
       banner.style.background = '#ecfdf5';
       banner.style.borderColor = '#a7f3d0';
       textEl.innerHTML =
-        '<strong>Global Live Publishing Active:</strong> Connected to GitHub via Netlify. Every add, edit, or delete updates <code>/data/events.json</code> globally for everyone (including Incognito).';
-    } else if (hasSessionToken) {
-      banner.style.background = '#ecfdf5';
-      banner.style.borderColor = '#a7f3d0';
-      textEl.innerHTML =
-        '<strong>Session Global Token Active:</strong> Changes you make in this session will publish globally to GitHub <code>/data/events.json</code>.';
+        '<strong>Supabase Global Database Connected:</strong> Every add, edit, publish, or delete updates the live database immediately for all visitors everywhere.';
     } else {
       banner.style.background = '#fffbeb';
       banner.style.borderColor = '#fde68a';
       textEl.innerHTML =
-        '<strong>Action Needed for Global Publishing:</strong> Set <code>GITHUB_TOKEN</code> in Netlify Environment Variables (1-time), or enter your GitHub Fine-Grained Token in <strong>Global Publish &amp; JSON</strong> for this session.';
+        '<strong>Supabase Keys Needed:</strong> Run <code>supabase/schema.sql</code> in Supabase SQL Editor and paste your <code>Project URL</code> &amp; <code>Anon Key</code> into <code>assets/js/supabase-config.js</code>.';
     }
   }
 
@@ -126,7 +123,7 @@
       .slice(0, 5);
 
     if (!combined.length) {
-      el.innerHTML = `<p style="margin:0; font-size:0.86rem; color:var(--text-muted);">No global entries published yet. Add your first event or opportunity below.</p>`;
+      el.innerHTML = `<p style="margin:0; font-size:0.86rem; color:var(--text-muted);">No entries in Supabase yet. Add your first event or opportunity below.</p>`;
       return;
     }
 
@@ -169,23 +166,11 @@
     const listEl = document.getElementById('admin-section-list');
     const titleEl = document.getElementById('admin-section-title');
     const addBtn = document.getElementById('admin-primary-add-btn');
-    const searchWrap = document.getElementById('admin-search-wrap');
     if (!listEl) return;
 
     document.querySelectorAll('[data-admin-tab]').forEach((t) => {
       t.classList.toggle('active', t.getAttribute('data-admin-tab') === state.activeSection);
     });
-
-    if (state.activeSection === 'sync') {
-      if (titleEl) titleEl.textContent = 'Global Publish Settings & JSON Backup';
-      addBtn?.classList.add('hidden');
-      searchWrap?.classList.add('hidden');
-      renderSyncPanel(listEl);
-      return;
-    }
-
-    addBtn?.classList.remove('hidden');
-    searchWrap?.classList.remove('hidden');
 
     if (state.activeSection === 'opportunities') {
       if (titleEl) titleEl.textContent = 'Manage Jobs & Opportunities';
@@ -292,7 +277,7 @@
         <div class="empty-state">
           <div class="empty-state-icon">${icon('calendar', 22)}</div>
           <h3 class="empty-state-title">No events in this section</h3>
-          <p class="empty-state-desc">Create an event using the Add Event button. Published events appear immediately for all visitors globally.</p>
+          <p class="empty-state-desc">Create an event using the Add Event button. Published events are saved in Supabase and visible globally.</p>
           <button type="button" class="btn btn-primary btn-sm" id="empty-add-event-btn">${icon('plus', 15)} Add Event</button>
         </div>`;
       document.getElementById('empty-add-event-btn')?.addEventListener('click', () => {
@@ -338,115 +323,6 @@
           </div>`;
       })
       .join('')}</div>`;
-  }
-
-  function renderSyncPanel(container) {
-    const session = window.COPAdminAuth.getSession();
-    const envConnected = Boolean(state.globalStatus.githubConfigured);
-    const hasSessionToken = Boolean(session?.githubToken);
-
-    container.innerHTML = `
-      <div style="display:flex; flex-direction:column; gap:18px;">
-        <div class="detail-card" style="display:flex; flex-direction:column; gap:14px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-            <div>
-              <h3 style="margin:0 0 4px; font-size:1.05rem; color:var(--brand-navy);">Global Publishing Status (Netlify + GitHub)</h3>
-              <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">
-                This site uses zero localStorage and zero cookies for event data. All changes write directly to <code>data/events.json</code> in <code>shravanshidruk16/Coders-Of-Pune-Events</code> so everyone sees updates immediately in Incognito and across all devices.
-              </p>
-            </div>
-            <span class="badge ${envConnected || hasSessionToken ? 'badge-green' : 'badge-amber'}">
-              ${envConnected ? 'Netlify GITHUB_TOKEN Set' : hasSessionToken ? 'Session Token Active' : 'Token Required'}
-            </span>
-          </div>
-
-          ${
-            !envConnected
-              ? `
-              <div style="background:var(--bg-page); border:1px solid var(--border-light); border-radius:var(--radius-sm); padding:14px;">
-                <div style="font-weight:700; font-size:0.9rem; color:var(--brand-navy); margin-bottom:6px;">
-                  Permanent 1-Time Setup (Recommended):
-                </div>
-                <p style="margin:0 0 10px; font-size:0.84rem; color:var(--text-secondary);">
-                  In Netlify Dashboard → <strong>Site configuration → Environment variables</strong>, add <code>GITHUB_TOKEN</code> (a GitHub Fine-Grained Token for <code>shravanshidruk16/Coders-Of-Pune-Events</code> with <em>Contents: Read and Write</em>) and trigger a redeploy. After that, publishing works from any device automatically.
-                </p>
-                <form id="session-token-form" style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <input id="session-gh-token-input" type="password" class="form-input" style="flex:1; min-width:220px;" placeholder="Or paste GitHub token for this session only..." value="${escapeHtml(session?.githubToken || '')}" />
-                  <button type="submit" class="btn btn-primary btn-sm">Apply Session Token</button>
-                </form>
-              </div>`
-              : ''
-          }
-        </div>
-
-        <div class="detail-card" style="display:flex; flex-direction:column; gap:14px;">
-          <div>
-            <h3 style="margin:0 0 6px; font-size:1.05rem; color:var(--brand-navy);">Backup &amp; Bulk Import</h3>
-            <p style="margin:0; font-size:0.88rem; color:var(--text-secondary);">
-              Download a snapshot of the live global <code>events.json</code> or import a JSON file globally.
-            </p>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:10px;">
-            <button type="button" id="export-json-btn" class="btn btn-primary btn-sm">
-              ${icon('download', 15)} Download events.json
-            </button>
-            <button type="button" id="copy-json-btn" class="btn btn-secondary btn-sm">
-              Copy JSON
-            </button>
-            <label class="btn btn-soft btn-sm" style="cursor:pointer;">
-              ${icon('upload', 15)} Import events.json Globally
-              <input type="file" id="import-json-input" accept="application/json,.json" class="sr-only" />
-            </label>
-          </div>
-        </div>
-      </div>
-    `;
-
-    document.getElementById('session-token-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const tok = document.getElementById('session-gh-token-input').value.trim();
-      window.COPAdminAuth.setSessionGithubToken(tok);
-      renderSyncBanner();
-      renderSyncPanel(container);
-      showToast(tok ? 'Session GitHub token set (in memory only)' : 'Session token cleared', 'success');
-    });
-
-    document.getElementById('export-json-btn')?.addEventListener('click', async () => {
-      const jsonStr = await window.COPStore.exportJsonString();
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'events.json';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-        a.remove();
-      }, 100);
-      showToast('Downloaded live events.json!', 'success');
-    });
-
-    document.getElementById('copy-json-btn')?.addEventListener('click', async () => {
-      const jsonStr = await window.COPStore.exportJsonString();
-      await navigator.clipboard.writeText(jsonStr);
-      showToast('Copied live events.json!', 'success');
-    });
-
-    document.getElementById('import-json-input')?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          await window.COPStore.importJsonString(String(reader.result || ''));
-          showToast('Imported & published globally!', 'success');
-          await refreshData();
-        } catch (err) {
-          showToast(err.message || 'Import failed', 'error');
-        }
-      };
-      reader.readAsText(file);
-    });
   }
 
   /* ---- Event Modal ---- */
@@ -575,7 +451,7 @@
 
     try {
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Publishing globally...';
+      submitBtn.textContent = 'Saving to Supabase...';
       await window.COPStore.upsertEvent({
         id,
         title,
@@ -600,13 +476,13 @@
         status
       });
       document.getElementById('event-form-modal').classList.remove('open');
-      showToast('Event published globally!', 'success');
+      showToast('Event saved to global database!', 'success');
       await refreshData();
     } catch (err) {
-      showErr(err.message || 'Could not publish globally.');
+      showErr(err.message || 'Could not save event.');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Save & Publish Globally';
+      submitBtn.textContent = 'Save Event';
     }
   }
 
@@ -675,7 +551,7 @@
 
     try {
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Publishing globally...';
+      submitBtn.textContent = 'Saving to Supabase...';
       await window.COPStore.upsertOpportunity({
         id,
         title,
@@ -691,13 +567,13 @@
         status
       });
       document.getElementById('opp-form-modal').classList.remove('open');
-      showToast('Opportunity published globally!', 'success');
+      showToast('Opportunity saved to global database!', 'success');
       await refreshData();
     } catch (err) {
-      showErr(err.message || 'Could not publish globally.');
+      showErr(err.message || 'Could not save opportunity.');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Save & Publish Globally';
+      submitBtn.textContent = 'Save Opportunity';
     }
   }
 
@@ -745,7 +621,7 @@
 
     try {
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Publishing globally...';
+      submitBtn.textContent = 'Saving to Supabase...';
       await window.COPStore.upsertUpdate({
         id: document.getElementById('upd-id').value || generateId('upd'),
         title,
@@ -756,14 +632,14 @@
         status
       });
       document.getElementById('update-form-modal').classList.remove('open');
-      showToast('Community update published globally!', 'success');
+      showToast('Community update saved!', 'success');
       await refreshData();
     } catch (err) {
-      errBox.textContent = err.message || 'Could not publish globally.';
+      errBox.textContent = err.message || 'Could not save update.';
       errBox.classList.remove('hidden');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Save & Publish Globally';
+      submitBtn.textContent = 'Save Update';
     }
   }
 
@@ -773,7 +649,7 @@
     const modal = document.getElementById('delete-confirm-modal');
     const textEl = document.getElementById('delete-confirm-text');
     if (textEl) {
-      textEl.textContent = `Are you sure you want to permanently delete "${label}" globally? This removes it for all visitors.`;
+      textEl.textContent = `Are you sure you want to permanently delete "${label}" from the global database?`;
     }
     modal?.classList.add('open');
   }
@@ -792,7 +668,7 @@
 
       state.pendingDelete = null;
       document.getElementById('delete-confirm-modal')?.classList.remove('open');
-      showToast('Deleted globally!', 'success');
+      showToast('Deleted from global database!', 'success');
       await refreshData();
     } catch (err) {
       showToast(err.message || 'Delete failed', 'error');
@@ -803,12 +679,12 @@
   }
 
   function bindEvents() {
-    // Login view bindings
     const loginForm = document.getElementById('admin-login-form');
     const emailInput = document.getElementById('login-email');
     const passInput = document.getElementById('login-password');
     const errBox = document.getElementById('login-error-box');
     const toggleBtn = document.getElementById('toggle-password-btn');
+    const loginSubmitBtn = document.getElementById('login-submit-btn');
 
     toggleBtn?.addEventListener('click', () => {
       const isPass = passInput.type === 'password';
@@ -819,16 +695,26 @@
     loginForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       errBox.classList.add('hidden');
-      const res = window.COPAdminAuth.login(emailInput.value, passInput.value);
-      if (res.ok) {
-        await showDashboardView();
-      } else {
-        errBox.textContent = res.error;
-        errBox.classList.remove('hidden');
+      if (loginSubmitBtn) {
+        loginSubmitBtn.disabled = true;
+        loginSubmitBtn.textContent = 'Signing in...';
+      }
+      try {
+        const res = await window.COPAdminAuth.login(emailInput.value, passInput.value);
+        if (res.ok) {
+          await showDashboardView();
+        } else {
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        if (loginSubmitBtn) {
+          loginSubmitBtn.disabled = false;
+          loginSubmitBtn.textContent = 'Sign In to Dashboard';
+        }
       }
     });
 
-    // Dashboard bindings
     document.getElementById('admin-logout-btn')?.addEventListener('click', () => {
       window.COPAdminAuth.logout();
       showLoginView();
@@ -839,11 +725,6 @@
         state.activeSection = tab.getAttribute('data-admin-tab');
         renderSectionContent();
       });
-    });
-
-    document.getElementById('open-sync-tab-btn')?.addEventListener('click', () => {
-      state.activeSection = 'sync';
-      renderSectionContent();
     });
 
     document.getElementById('admin-search-input')?.addEventListener('input', (e) => {
@@ -883,7 +764,7 @@
               ...ev,
               status: ev.status === 'published' ? 'draft' : 'published'
             });
-            showToast('Updated globally!', 'success');
+            showToast('Updated in global database!', 'success');
             await refreshData();
           } catch (err) {
             showToast(err.message || 'Update failed', 'error');
@@ -917,7 +798,7 @@
               ...opp,
               status: opp.status === 'published' ? 'draft' : 'published'
             });
-            showToast('Updated globally!', 'success');
+            showToast('Updated in global database!', 'success');
             await refreshData();
           } catch (err) {
             showToast(err.message || 'Update failed', 'error');
